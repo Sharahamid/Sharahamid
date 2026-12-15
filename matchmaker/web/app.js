@@ -53,7 +53,15 @@ async function api(params, { timeout = 60000 } = {}) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(u.toString(), { signal: ctl.signal, redirect: 'follow' });
+    let r;
+    try {
+      r = await fetch(u.toString(), { signal: ctl.signal, redirect: 'follow' });
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      throw new Error(navigator.onLine === false
+        ? 'No internet connection.'
+        : 'The sheet asked for a Google sign-in. In Apps Script, set the deployment’s “Who has access” to “Anyone”.');
+    }
     const text = await r.text();
     let j;
     try { j = JSON.parse(text); } catch { throw new Error('The link did not return app data. Check the Web App link and that access is set to "Anyone".'); }
