@@ -15,11 +15,20 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Hosts the Matchmaker web app (bundled in assets/www) in a full-screen WebView. */
 public class MainActivity extends Activity {
@@ -41,6 +50,8 @@ public class MainActivity extends Activity {
     }
 
     private WebView web;
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final Map<String, String> results = new ConcurrentHashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -123,8 +134,64 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String readAll(InputStream in) throws IOException {
+        if (in == null) return "";
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        in.close();
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /** GET a URL natively (no browser cross-site limits), following redirects. */
+    private void nativeGet(String id, String url) {
+        int code;
+        String body;
+        try {
+            String next = url;
+            HttpURLConnection c = null;
+            for (int hop = 0; hop < 6; hop++) {
+                c = (HttpURLConnection) new URL(next).openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(30000);
+                c.setReadTimeout(150000);
+                int rc = c.getResponseCode();
+                String loc = c.getHeaderField("Location");
+                if (rc >= 300 && rc < 400 && loc != null) {
+                    next = new URL(new URL(next), loc).toString();
+                    c.disconnect();
+                    continue;
+                }
+                break;
+            }
+            code = c.getResponseCode();
+            body = readAll(code >= 400 ? c.getErrorStream() : c.getInputStream());
+            if (code >= 300 && code < 400) body = "REDIRECT " + c.getHeaderField("Location");
+            c.disconnect();
+        } catch (Exception e) {
+            code = -1;
+            body = e.toString();
+        }
+        results.put(id, body);
+        final int fc = code;
+        runOnUiThread(() -> web.evaluateJavascript(
+                "window.__nativeDone && window.__nativeDone(" + JSONObject.quote(id) + "," + fc + ")", null));
+    }
+
     /** Called from JavaScript as window.Android.openUrl(url). */
     private class Bridge {
+        @JavascriptInterface
+        public void fetch(String id, String url) {
+            if (id != null && url != null && url.startsWith("https://")) pool.execute(() -> nativeGet(id, url));
+        }
+
+        @JavascriptInterface
+        public String take(String id) {
+            String r = results.remove(id);
+            return r == null ? "" : r;
+        }
+
         @JavascriptInterface
         public void openUrl(String url) {
             if (url != null && url.startsWith("https://")) runOnUiThread(() -> openExternal(url));

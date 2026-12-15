@@ -46,28 +46,56 @@ function flash(msg) {
 }
 
 /* ============================== API ============================== */
+const nativeWaits = new Map();
+let nativeSeq = 0;
+window.__nativeDone = (id, status) => {
+  const w = nativeWaits.get(id);
+  if (w) { nativeWaits.delete(id); w({ status, text: window.Android.take(id) }); }
+};
+function nativeGet(url, timeout) {
+  return new Promise((res, rej) => {
+    const id = 'r' + (++nativeSeq);
+    const t = setTimeout(() => { nativeWaits.delete(id); const e = new Error('timeout'); e.name = 'AbortError'; rej(e); }, timeout);
+    nativeWaits.set(id, (r) => { clearTimeout(t); res(r); });
+    window.Android.fetch(id, url);
+  });
+}
+
+/** Turns whatever Google sent back (sign-in page, error page) into a plain message. */
+function explain(text, status) {
+  const t = String(text || '');
+  if (/accounts\.google\.com|ServiceLogin|signin/i.test(t)) {
+    return 'Google asked for a sign-in. In Apps Script → Deploy → Manage deployments → Edit, set “Who has access” to “Anyone”, then Deploy.';
+  }
+  const plain = t.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#39;|&quot;|&amp;/g, ' ').replace(/\s+/g, ' ').trim();
+  return `The sheet replied (${status}): ${plain.slice(0, 220) || 'empty reply'}`;
+}
+
 async function api(params, { timeout = 60000 } = {}) {
   if (!state.url) throw new Error('Not connected');
   const u = new URL(state.url);
   Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v ?? ''));
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), timeout);
-  try {
-    let r;
+  let text, status;
+  if (window.Android?.fetch) {
+    const r = await nativeGet(u.toString(), timeout);
+    if (r.status === -1) throw new Error(navigator.onLine === false ? 'No internet connection.' : `Could not reach Google: ${r.text}`);
+    text = r.text; status = r.status;
+  } else {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
     try {
-      r = await fetch(u.toString(), { signal: ctl.signal, redirect: 'follow' });
+      const r = await fetch(u.toString(), { signal: ctl.signal, redirect: 'follow' });
+      text = await r.text(); status = r.status;
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      throw new Error(navigator.onLine === false
-        ? 'No internet connection.'
-        : 'The sheet asked for a Google sign-in. In Apps Script, set the deployment’s “Who has access” to “Anyone”.');
-    }
-    const text = await r.text();
-    let j;
-    try { j = JSON.parse(text); } catch { throw new Error('The link did not return app data. Check the Web App link and that access is set to "Anyone".'); }
-    if (!j.ok) throw new Error(j.error || 'Request failed');
-    return j;
-  } finally { clearTimeout(t); }
+      throw new Error('Could not reach the sheet. Check the link and that “Who has access” is “Anyone”.');
+    } finally { clearTimeout(t); }
+  }
+  let j;
+  try { j = JSON.parse(text); } catch { throw new Error(explain(text, status)); }
+  if (!j.ok) throw new Error(`Sheet error: ${j.error || 'request failed'}`);
+  return j;
 }
 
 /* ============================== Photos (face-centred crop) ============================== */
