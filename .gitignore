@@ -1,0 +1,9 @@
+node_modules/
+matchmaker/web/vendor/
+matchmaker/android/.gradle/
+matchmaker/android/build/
+matchmaker/android/app/build/
+matchmaker/android/local.properties
+*.iml
+.idea/
+matchmaker/android/app/src/main/assets/

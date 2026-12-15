@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.sharahamid.matchmaker'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.sharahamid.matchmaker'
+        minSdk 26
+        targetSdk 34
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+
+    signingConfigs {
+        // A fixed key so each new build installs as an update over the previous one.
+        app {
+            storeFile file('matchmaker.keystore')
+            storePassword 'matchmaker'
+            keyAlias 'matchmaker'
+            keyPassword 'matchmaker'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.app
+        }
+        debug {
+            signingConfig signingConfigs.app
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        noCompress 'wasm', 'tflite'
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "matchmaker-web",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "dependencies": {
+    "@fontsource/plus-jakarta-sans": "5.3.1",
+    "@mediapipe/tasks-vision": "0.10.21"
+  }
+}

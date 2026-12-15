@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#F5F1EC">
+  <title>Matchmaker</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M8.5 5.5a3.5 3.5 0 0 1 3.5 3.1 3.5 3.5 0 0 1 7 .4c0 4.2-7 8.5-7 8.5S5 13.2 5 9a3.5 3.5 0 0 1 3.5-3.5Z"/></svg>
+        </span>
+        <div>
+          <h1 id="title">Review</h1>
+          <p id="subtitle" class="muted" role="status" aria-live="polite">Loading…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnUndo" title="Undo last decision" aria-label="Undo last decision" disabled>
+          <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnRefresh" title="Refresh" aria-label="Refresh">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Review (swipe) -->
+      <section id="view-review" class="view active">
+        <div class="deck" id="deck"></div>
+        <div class="actions" id="actions">
+          <button class="act act-no" id="btnNo" aria-label="No">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            <span>No</span>
+          </button>
+          <button class="act act-shared" id="btnShared" aria-label="Shared">
+            <svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg>
+            <span>Shared</span>
+          </button>
+          <button class="act act-yes" id="btnYes" aria-label="Yes">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>
+            <span>Yes</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Yes list -->
+      <section id="view-yes" class="view">
+        <div class="list" id="list-yes"></div>
+      </section>
+
+      <!-- Shared list -->
+      <section id="view-shared" class="view">
+        <div class="list" id="list-shared"></div>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button class="tab active" data-view="review">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 8h6M9 12h6"/></svg>
+        <span>Review</span>
+        <b class="badge" id="badge-review"></b>
+      </button>
+      <button class="tab" data-view="yes">
+        <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>
+        <span>Yes</span>
+        <b class="badge" id="badge-yes"></b>
+      </button>
+      <button class="tab" data-view="shared">
+        <svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg>
+        <span>Shared</span>
+        <b class="badge" id="badge-shared"></b>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Settings sheet -->
+  <div class="sheet-backdrop" id="settings" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">Connect your sheet</h2>
+      <p class="muted">Paste the Web App link from Apps Script (Deploy → Manage deployments). It ends with <code>/exec</code>.</p>
+      <label for="urlInput" class="field-label">Web App link</label>
+      <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+             placeholder="https://script.google.com/macros/s/…/exec">
+      <p class="error" id="urlError" hidden></p>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="btnCancelSettings">Cancel</button>
+        <button class="btn primary" id="btnSaveSettings">Connect</button>
+      </div>
+      <button class="btn link" id="btnClearPhotos">Clear saved photos</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
