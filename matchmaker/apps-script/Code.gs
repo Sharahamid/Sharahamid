@@ -14,6 +14,7 @@
  */
 
 const CFG = {
+  SHEET_ID: '17UWJj77AhZfmJv_B2KeAbfSbl55fhjVyfRVx0NcqOOg',
   MASTER: 'All Profiles Master List',
   SUGG: 'Match Suggestions',
   MUTUAL: 'Mutual Top Picks',
@@ -25,6 +26,11 @@ const CFG = {
 
 /* ============================== MENU & SETUP ============================== */
 
+/** Works whether this code lives inside the sheet or in a separate Apps Script project. */
+function ss_() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(CFG.SHEET_ID);
+}
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Matchmaker')
@@ -35,7 +41,7 @@ function onOpen() {
 
 /** Run once. Creates the Decisions sheet, installs triggers, rebuilds matches. */
 function setup() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = ss_();
   [CFG.SUGG, CFG.MUTUAL].forEach(function (name) {
     const sh = ss.getSheetByName(name);
     const backup = name + ' (backup)';
@@ -59,8 +65,16 @@ function onSheetEdit_(e) {
 function onSheetChange_() { markDirty_(); }
 function markDirty_() { PropertiesService.getScriptProperties().setProperty('dirty', '1'); }
 
+/** Rebuilds when the master list was edited by hand OR changed by another script. */
 function rebuildIfDirty() {
-  if (PropertiesService.getScriptProperties().getProperty('dirty') === '1') rebuildNow();
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('dirty') === '1' || masterHash_() !== props.getProperty('masterHash')) rebuildNow();
+}
+
+function masterHash_() {
+  const vals = ss_().getSheetByName(CFG.MASTER).getDataRange().getValues();
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(vals));
+  return Utilities.base64Encode(bytes);
 }
 
 function rebuildNow() {
@@ -69,8 +83,10 @@ function rebuildNow() {
   try {
     const props = PropertiesService.getScriptProperties();
     props.deleteProperty('dirty');
-    const ss = SpreadsheetApp.getActive();
+    const ss = ss_();
     const master = ss.getSheetByName(CFG.MASTER).getDataRange().getValues();
+    props.setProperty('masterHash', Utilities.base64Encode(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(master))));
     const decided = decidedKeys_();
     const result = buildMatches(master, decided, CFG);
     writeSuggestions_(ss, result.suggestions);
@@ -416,7 +432,7 @@ function writeTable_(ss, name, head, data) {
 const DEC_HEAD = ['Pair Key', 'Decision', 'Date', 'Man', 'Man Link', 'Man Source', 'Woman', 'Woman Link', 'Woman Source'];
 
 function decisionsSheet_() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = ss_();
   let sh = ss.getSheetByName(CFG.DEC);
   if (!sh) {
     sh = ss.insertSheet(CFG.DEC);
@@ -492,7 +508,7 @@ function person_(p) {
 
 function queue_() {
   rebuildIfDirty();
-  const ss = SpreadsheetApp.getActive();
+  const ss = ss_();
   const master = ss.getSheetByName(CFG.MASTER).getDataRange().getValues();
   const people = parseProfiles_(master, new Date().getFullYear());
   const byRow = {};
